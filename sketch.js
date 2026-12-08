@@ -4,29 +4,6 @@ let rig;
 let bgImg;
 let jumpSound;
 
-let narrationSounds = {}; // 每個景點一個音檔
-let storyImages = {}; // 每個景點對應的圖片陣列（目前先預留）
-let playButton = { x: 0, y: 0, w: 0, h: 0 }; // 右下角播放鍵位置
-
-
-// === 故事捲動狀態 ===
-let storyScroll = {
-    offset: 0,
-    maxOffset: 0,
-    isDragging: false,
-    dragStartY: 0,
-    offsetStart: 0,
-    barX: 0,
-    barTop: 0,
-    barBottom: 0,
-    thumbTop: 0,
-    thumbH: 0
-};
-
-// 把 txt 內容依照寬度先切好行
-let wrappedStories = {}; // key: spotName + '_' + width
-
-
 // === 模式：地圖 / 故事 / 過場 ===
 let mode = 'map'; // 'map' | 'story' | 'transition'
 
@@ -74,29 +51,11 @@ const spots = [
 let pendingSpot = null; // 目前正要前往的景點
 let justArrived = false; // 避免重複觸發到達事件
 
-// === 故事內容（由 txt 讀入） ===
-let stories = {}; // stories["Telescope"] 會是一個字串陣列（每行一段）
-
 function preload() {
     bgImg = loadImage('map.jpg');
 
     jumpSound = loadSound('sounds/hop.mp4');
 
-    // 🔊 每個景點的口述音檔
-    narrationSounds["School"] = loadSound('audio/school.m4a');
-    narrationSounds["wall"] = loadSound('audio/wall.m4a');
-    narrationSounds["Village"] = loadSound('audio/village.m4a');
-    narrationSounds["Telescope"] = loadSound('audio/telescope.m4a');
-    narrationSounds["Shop"] = loadSound('audio/shop.m4a');
-
-    // 📝 文字故事
-    stories["Telescope"] = loadStrings('stories/Telescope.txt');
-    stories["Trees"] = loadStrings('stories/Trees.txt');
-    stories["Village"] = loadStrings('stories/Village.txt');
-    stories["Bridge"] = loadStrings('stories/Bridge.txt');
-    stories["School"] = loadStrings('stories/School.txt');
-    stories["Shop"] = loadStrings('stories/Shop.txt');
-    stories["wall"] = loadStrings('stories/Wall.txt');
 }
 
 function setup() {
@@ -110,27 +69,7 @@ function setup() {
     chest.y = 120;
 }
 
-// 播放 / 暫停某個景點的口述
-function toggleNarration(spotName) {
-    const snd = narrationSounds[spotName];
-    if (!snd) return;
-
-    if (snd.isPlaying()) {
-        snd.pause();
-    } else {
-        snd.play();
-    }
-}
-
-// 停止所有口述（關閉卷軸時用）
-function stopAllNarrations() {
-    for (let key in narrationSounds) {
-        const snd = narrationSounds[key];
-        if (snd && snd.isPlaying()) {
-            snd.stop();
-        }
-    }
-}
+function windowResized(){ if(rig) resizeCanvas(windowWidth,windowHeight); }
 
 function draw() {
     // 背景
@@ -187,6 +126,7 @@ function draw() {
             scrollAnim.playing = false;
             if (scrollAnim.dir === 'open') {
                 mode = 'story';
+                renderStory(scrollAnim.spot);
             } else {
                 mode = 'map';
                 scrollAnim.spot = null;
@@ -197,14 +137,6 @@ function draw() {
                 chest.t = 0;
             }
         }
-    } else if (mode === 'story') {
-        // 故事模式：卷軸保持全開在中央
-        drawScrollOverlay(scrollAnim.spot, 'open', 1);
-    }
-
-    // 故事文字
-    if (mode === 'story' || (scrollAnim.playing && scrollAnim.dir === 'open')) {
-        drawStoryContent(scrollAnim.spot);
     }
 
     // 寶箱
@@ -229,8 +161,6 @@ function startScrollOpen(spot) {
     scrollAnim.spot = spot;
     mode = 'transition';
 
-    storyScroll.offset = 0;
-    storyScroll.isDragging = false;
 }
 
 // 關閉卷軸（中央 → 寶箱）
@@ -238,7 +168,7 @@ function startScrollClose() {
     if (!scrollAnim.spot) return;
 
     // 關閉卷軸時停止所有口述
-    stopAllNarrations();
+    hideStory();
 
     scrollAnim.playing = true;
     scrollAnim.t = 0;
@@ -247,87 +177,12 @@ function startScrollClose() {
 }
 
 // 滑鼠
-function mousePressed() {
-    // 故事模式：先檢查播放鍵，再檢查捲動條
-    if (mode === 'story') {
-        // ▶ 播放按鈕點擊
-        if (playButton.w > 0) {
-            if (
-                mouseX >= playButton.x && mouseX <= playButton.x + playButton.w &&
-                mouseY >= playButton.y && mouseY <= playButton.y + playButton.h
-            ) {
-                if (scrollAnim.spot) {
-                    toggleNarration(scrollAnim.spot.name);
-                }
-                return false;
-            }
-        }
-
-        // ⬇️ 捲動條拖曳
-        if (storyScroll.maxOffset > 0 && storyScroll.thumbH > 0) {
-            const x = mouseX;
-            const y = mouseY;
-            const barX = storyScroll.barX;
-            const thumbTop = storyScroll.thumbTop;
-            const thumbBottom = storyScroll.thumbTop + storyScroll.thumbH;
-            const barWidth = 16; // 點擊範圍
-
-            if (abs(x - barX) <= barWidth && y >= thumbTop && y <= thumbBottom) {
-                storyScroll.isDragging = true;
-                storyScroll.dragStartY = mouseY;
-                storyScroll.offsetStart = storyScroll.offset;
-                return false;
-            }
-        }
-        return false;
-    }
-
-    // 地圖模式：任何滑鼠位置都可以成為蚱蜢的跳躍目標。
-    // 若落點位於景點範圍內，抵達後仍會觸發原本的解鎖流程。
-    if (mode !== 'map') return;
-    selectSpot(mouseX, mouseY);
+function mousePressed(event) {
+    if (rig && mode === 'map' && event.target === rigCanvas()) selectSpot(mouseX, mouseY);
 }
-
-function mouseDragged() {
-    if (mode === 'story') {
-        if (storyScroll.isDragging && storyScroll.maxOffset > 0) {
-            const barH = storyScroll.barBottom - storyScroll.barTop;
-            const movableH = barH - storyScroll.thumbH;
-            if (movableH > 0) {
-                const dy = mouseY - storyScroll.dragStartY;
-                const ratio = dy / movableH;
-                storyScroll.offset = constrain(
-                    storyScroll.offsetStart + ratio * storyScroll.maxOffset,
-                    0,
-                    storyScroll.maxOffset
-                );
-            }
-        }
-        return false;
-    }
-
-    if (mode !== 'map') return;
-    selectSpot(mouseX, mouseY);
-}
-
-function mouseReleased() {
-    storyScroll.isDragging = false;
-}
-
-function mouseWheel(event) {
-    if (mode === 'story') {
-        // 滾輪往下 event.delta > 0 → offset 增加，往下看
-        storyScroll.offset = constrain(
-            storyScroll.offset + event.delta,
-            0,
-            storyScroll.maxOffset
-        );
-        return false; // 阻止畫面跟著捲動
-    }
-}
-
-function touchStarted() {
-    if (mode !== 'map') return false;
+function rigCanvas(){ return document.querySelector('#sketch canvas'); }
+function touchStarted(event) {
+    if (!rig || mode !== 'map' || event.target !== rigCanvas()) return;
     selectSpot(mouseX, mouseY);
     return false;
 }
@@ -366,13 +221,15 @@ function selectSpot(mx, my) {
 
 // 鍵盤
 function keyReleased() {
+    if(!rig) return;
     if (keyCode === LEFT_ARROW) rig.move.left = false;
     if (keyCode === RIGHT_ARROW) rig.move.right = false;
     if (keyCode === UP_ARROW) rig.move.up = false;
     if (keyCode === DOWN_ARROW) rig.move.down = false;
 }
 
-function keyPressed() {
+function keyPressed(event) {
+    if (!rig || homeScreen.hidden === false || ['SELECT','AUDIO'].includes(event.target.tagName)) return;
     // 故事模式：B 收進寶箱
     if (mode === 'story' && (key === 'b' || key === 'B')) {
         startScrollClose();
@@ -584,10 +441,11 @@ function drawUnlockAnimation(spot, p) {
     let scaleV = easeOutBack(min(p * 1.2, 1));
     let alpha = constrain(p * 2, 0, 1) * 255;
     push();
-    translate(area.x, area.y - 80);
+    translate(width / 2, max(104,area.y - 80));
     scale(scaleV);
     textAlign(CENTER, CENTER);
     textSize(40);
+    textSize(min(40, 40 * width * 0.82 / max(1,textWidth(spot.label))));
     fill(255, alpha);
     stroke(0, alpha);
     strokeWeight(4);
@@ -655,235 +513,6 @@ function drawScrollOverlay(spot, dir, p) {
     pop();
 }
 
-function getWrappedLines(spotName, maxWidth) {
-    const raw = stories[spotName];
-    if (!raw) return [];
-
-    const key = spotName + '_' + int(maxWidth);
-    if (wrappedStories[key]) return wrappedStories[key];
-
-    let result = [];
-    textSize(24); // 要跟 drawStoryContent 的內文字體一致
-
-    for (let paragraph of raw) {
-        let current = '';
-        for (let i = 0; i < paragraph.length; i++) {
-            const ch = paragraph[i];
-            const next = current + ch;
-            if (textWidth(next) > maxWidth && current.length > 0) {
-                result.push(current);
-                current = ch;
-            } else {
-                current = next;
-            }
-        }
-        if (current.length > 0) result.push(current);
-        // 如果想在段落之間空一行，可以：
-        // result.push('');
-    }
-
-    wrappedStories[key] = result;
-    return result;
-}
-
-
-// 卷軸中的故事
-function drawStoryContent(spot) {
-    if (!spot) return;
-
-    // 文字內容：先依寬度切好行
-    const margin = 80;
-    const fullW = width - margin * 2;
-    const fullH = height - margin * 2;
-    const cx = width / 2;
-    const cy = height / 2;
-
-    const titleY = cy - fullH / 2 + 60;
-
-    const textPaddingX = 80;
-    const textStartY = titleY + 60; // 內文開始的 Y
-    const textBottomY = cy + fullH / 2 - 80; // 內文可見區的底部
-    const textLeft = cx - fullW / 2 + textPaddingX;
-    const textRight = cx + fullW / 2 - textPaddingX;
-    const textBoxW = textRight - textLeft;
-
-    const lineH = 32;
-
-    // 這裡會用到 textWidth，所以先設定字型
-    push();
-    textSize(24);
-    const wrappedLines = getWrappedLines(spot.name, textBoxW);
-    pop();
-
-    if (!wrappedLines || !wrappedLines.length) return;
-
-    const viewHeight = textBottomY - textStartY;
-    const totalHeight = wrappedLines.length * lineH;
-
-    storyScroll.maxOffset = max(0, totalHeight - viewHeight);
-    storyScroll.offset = constrain(storyScroll.offset, 0, storyScroll.maxOffset);
-
-    let alpha = 255;
-    if (scrollAnim.playing && scrollAnim.dir === 'open') {
-        let p = scrollAnim.t / scrollAnim.duration;
-        alpha = constrain((p - 0.2) * 1.5, 0, 1) * 255;
-    }
-
-    // ===== 畫標題 + 內文 =====
-    push();
-    noStroke();
-    fill(80, alpha);
-
-    // 標題
-    textAlign(CENTER, TOP);
-    textSize(42);
-    text(spot.label, cx, titleY);
-
-    // 內文：靠左、在 textLeft ~ textRight 之間
-    textAlign(LEFT, TOP);
-    textSize(24);
-
-    let y = textStartY - storyScroll.offset;
-    for (let line of wrappedLines) {
-        // 超出上方：略過
-        if (y + lineH < textStartY) {
-            y += lineH;
-            continue;
-        }
-        // 超出下方：停止
-        if (y > textBottomY) break;
-
-        text(line, textLeft, y);
-        y += lineH;
-    }
-
-    // 底部提示
-    textAlign(LEFT, TOP);
-    textSize(18);
-    text("Press B to go back", textLeft, textBottomY + 30);
-    pop();
-
-    // ===== 右下角播放按鈕（在卷軸裡面）=====
-    const btnSize = 56;
-    const btnMargin = 40;
-
-    // 卷軸本身的右下角
-    const scrollRight = cx + fullW / 2;
-    const scrollBottom = cy + fullH / 2;
-
-    playButton.w = btnSize;
-    playButton.h = btnSize;
-    playButton.x = scrollRight - btnMargin - btnSize;
-    playButton.y = scrollBottom - btnMargin - btnSize;
-
-    // 判斷這個景點的音檔是否正在播放
-    let isPlaying = false;
-    const snd = narrationSounds[spot.name];
-    if (snd && snd.isPlaying()) {
-        isPlaying = true;
-    }
-
-    push();
-    noStroke();
-
-    // 外圈陰影
-    fill(0, 60 * (alpha / 255.0));
-    ellipse(
-        playButton.x + btnSize / 2,
-        playButton.y + btnSize / 2 + 3,
-        btnSize + 6,
-        btnSize + 6
-    );
-
-    // 按鈕底色（外圈）
-    fill(210, 170, 110, alpha); // 暗一點的金棕色
-    ellipse(
-        playButton.x + btnSize / 2,
-        playButton.y + btnSize / 2,
-        btnSize,
-        btnSize
-    );
-
-    // 內圈
-    fill(245, 220, 170, alpha); // 亮一點的紙感顏色
-    ellipse(
-        playButton.x + btnSize / 2,
-        playButton.y + btnSize / 2,
-        btnSize - 10,
-        btnSize - 10
-    );
-
-    // 圖示（播放 or 暫停）
-    fill(80, alpha);
-    const cxIcon = playButton.x + btnSize / 2;
-    const cyIcon = playButton.y + btnSize / 2;
-
-    if (!isPlaying) {
-        // ▶ 播放三角形
-        const r = 10;
-        triangle(
-            cxIcon - r * 0.5, cyIcon - r,
-            cxIcon - r * 0.5, cyIcon + r,
-            cxIcon + r, cyIcon
-        );
-    } else {
-        // ⏸ 暫停圖示
-        const barW = 4;
-        const barH = 16;
-        rectMode(CENTER);
-        rect(cxIcon - 5, cyIcon, barW, barH, 2);
-        rect(cxIcon + 5, cyIcon, barW, barH, 2);
-    }
-
-    // 小字：聽故事
-    textAlign(RIGHT, TOP);
-    textSize(14);
-    fill(80, alpha);
-    text("聽故事", playButton.x + btnSize - 4, playButton.y - 4);
-    pop();
-
-    // ===== 畫捲動條 =====
-    if (storyScroll.maxOffset > 1) {
-        const barX = textRight + 20; // 在文字區右邊
-        const barTop = textStartY;
-        const barBottom = textBottomY;
-        const barH = barBottom - barTop;
-
-        const thumbH = max(40, barH * (viewHeight / totalHeight));
-        const t = storyScroll.maxOffset === 0 ? 0 : storyScroll.offset / storyScroll.maxOffset;
-        const thumbTop = barTop + (barH - thumbH) * t;
-
-        // 存起來給滑鼠拖曳用
-        storyScroll.barX = barX;
-        storyScroll.barTop = barTop;
-        storyScroll.barBottom = barBottom;
-        storyScroll.thumbTop = thumbTop;
-        storyScroll.thumbH = thumbH;
-
-        push();
-        rectMode(CENTER);
-        noStroke();
-
-        // 背景軌道
-        fill(0, 40);
-        const barW = 8;
-        rect(barX, (barTop + barBottom) / 2, barW, barH, 4);
-
-        // 滑塊
-        fill(120, 100);
-        rect(barX, thumbTop + thumbH / 2, barW + 4, thumbH, 4);
-        pop();
-    } else {
-        // 沒有捲動時，避免誤點
-        storyScroll.barX = 0;
-        storyScroll.barTop = 0;
-        storyScroll.barBottom = 0;
-        storyScroll.thumbTop = 0;
-        storyScroll.thumbH = 0;
-    }
-}
-
-// 寶箱
 function drawChest(dt) {
     let lift = 0;
     let s = 1;

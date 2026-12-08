@@ -1,0 +1,88 @@
+{
+  "redirects": [
+    {
+      "source": "/stories/Telescope.txt",
+      "has": [
+        {
+          "type": "query",
+          "key": "guide",
+          "value": "1"
+        }
+      ],
+      "destination": "/?spot=Telescope",
+      "permanent": false
+    },
+    {
+      "source": "/stories/Trees.txt",
+      "has": [
+        {
+          "type": "query",
+          "key": "guide",
+          "value": "1"
+        }
+      ],
+      "destination": "/?spot=Trees",
+      "permanent": false
+    },
+    {
+      "source": "/stories/Village.txt",
+      "has": [
+        {
+          "type": "query",
+          "key": "guide",
+          "value": "1"
+        }
+      ],
+      "destination": "/?spot=Village",
+      "permanent": false
+    },
+    {
+      "source": "/stories/Bridge.txt",
+      "has": [
+        {
+          "type": "query",
+          "key": "guide",
+          "value": "1"
+        }
+      ],
+      "destination": "/?spot=Bridge",
+      "permanent": false
+    },
+    {
+      "source": "/stories/School.txt",
+      "has": [
+        {
+          "type": "query",
+          "key": "guide",
+          "value": "1"
+        }
+      ],
+      "destination": "/?spot=School",
+      "permanent": false
+    },
+    {
+      "source": "/stories/Shop.txt",
+      "has": [
+        {
+          "type": "query",
+          "key": "guide",
+          "value": "1"
+        }
+      ],
+      "destination": "/?spot=Shop",
+      "permanent": false
+    },
+    {
+      "source": "/stories/Wall.txt",
+      "has": [
+        {
+          "type": "query",
+          "key": "guide",
+          "value": "1"
+        }
+      ],
+      "destination": "/?spot=Wall",
+      "permanent": false
+    }
+  ]
+}

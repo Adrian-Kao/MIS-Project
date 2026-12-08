@@ -307,11 +307,28 @@
         transition-duration: 0.01ms !important;
       }
     }
-  </style>
+      #language,#return-map,#place{font:700 16px system-ui;min-height:44px;border-radius:24px;border:1px solid #b79b68;background:#fff7de;color:#453117;padding:8px 12px;cursor:pointer}
+    #language{position:fixed;right:14px;top:max(16px,env(safe-area-inset-top));z-index:1200;box-shadow:0 3px 16px #24342130}
+    #reader:not([hidden]){position:fixed;inset:0;z-index:900;display:grid;place-items:center;background:#18291870;padding:calc(78px + env(safe-area-inset-top)) 3vw max(16px,env(safe-area-inset-bottom))}
+    #sheet{display:flex;flex-direction:column;background:#fff4d8;color:#48351d;border:3px solid #af8049;border-block-width:10px;border-radius:18px;width:min(780px,94vw);height:100%;min-height:0;overflow:hidden;box-shadow:0 12px 40px #30271466}
+    #strip{display:flex;align-items:center;gap:6px;padding:10px;background:#f5e3bb}
+    #place{flex:1;min-width:0;width:0}
+    #return-map{background:#244d3b;color:white;font-size:14px}
+    #paper{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 clamp(16px,4vw,46px) 28px;font:18px/1.85 system-ui;overflow-wrap:anywhere}
+    #paper h2{font:700 clamp(23px,4vw,34px)/1.4 Georgia,serif}
+    #voice{display:block;width:100%}
+    #voice-label{font-size:14px;color:#675333}
+    .home-content{margin-top:max(86px,12vh)}
+    html:not([lang="zh-Hant"]) .eyebrow,html:not([lang="zh-Hant"]) h1{letter-spacing:0}
+    html:not([lang="zh-Hant"]) h1{font-size:clamp(36px,8vw,110px)}
+    #home-screen{overflow-y:auto}
+    @media(max-width:500px){#home-title{font-size:clamp(32px,12vw,52px);letter-spacing:0}.eyebrow{letter-spacing:.08em}.start-button{letter-spacing:0}}
+    @media(max-height:490px){#strip{padding:3px}#reader:not([hidden]){padding-top:66px;padding-bottom:5px}.home-content{margin-top:64px;padding-bottom:30px}}
+</style>
 
   <script src="libraries/fxhash.js"></script>
   <script src="libraries/p5.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.2/addons/p5.sound.min.js"></script>
+  <script src="libraries/p5.sound.min.js"></script>
 
   <script>
     function fxpreview() {
@@ -354,10 +371,10 @@
       exploreScreen.hidden = false;
 
       requestAnimationFrame(() => {
-        if (typeof resizeCanvas === 'function') {
+        if (rig && typeof resizeCanvas === 'function') {
           resizeCanvas(window.innerWidth, window.innerHeight);
         }
-        if (typeof loop === 'function') loop();
+        if (rig && typeof loop === 'function') loop();
         homeButton.focus({ preventScroll: true });
       });
     }
@@ -374,6 +391,21 @@
     startButton.addEventListener('click', showExplore);
     homeButton.addEventListener('click', showHome);
   </script>
+<select id="language" aria-label="Language">
+<option value="zh">繁體中文</option><option value="en">English</option><option value="ja">日本語</option>
+</select>
+<section id="reader" hidden aria-labelledby="story-title">
+  <div id="sheet">
+    <div id="strip"><select id="place"></select><button id="return-map" type="button"></button></div>
+    <div id="paper" tabindex="0">
+      <h2 id="story-title"></h2>
+      <div id="narration" hidden><label id="voice-label" for="voice"></label><audio id="voice" controls preload="none"></audio></div>
+      <div id="paragraphs"></div>
+    </div>
+  </div>
+</section>
+<script src="guide-data.js"></script>
+<script src="language.js"></script>
 </body>
 
 </html>
