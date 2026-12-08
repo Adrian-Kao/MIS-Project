@@ -317,28 +317,30 @@
     #paper{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 clamp(16px,4vw,46px) 28px;font:18px/1.85 system-ui;overflow-wrap:anywhere}
     #paper h2{font:700 clamp(23px,4vw,34px)/1.4 Georgia,serif}
     #voice{display:block;width:100%}
-    #voice-label{font-size:14px;color:#675333}
+    #voice[hidden]{display:none}#voice-label{font-size:15px;color:#fff;background:#244d3b;border:none;border-radius:22px;padding:12px;cursor:pointer}#voice-label:before{content:"▶  "}
     .home-content{margin-top:max(86px,12vh)}
     html:not([lang="zh-Hant"]) .eyebrow,html:not([lang="zh-Hant"]) h1{letter-spacing:0}
     html:not([lang="zh-Hant"]) h1{font-size:clamp(36px,8vw,110px)}
     #home-screen{overflow-y:auto}
     @media(max-width:500px){#home-title{font-size:clamp(32px,12vw,52px);letter-spacing:0}.eyebrow{letter-spacing:.08em}.start-button{letter-spacing:0}}
     @media(max-height:490px){#strip{padding:3px}#reader:not([hidden]){padding-top:66px;padding-bottom:5px}.home-content{margin-top:64px;padding-bottom:30px}}
-</style>
+#language{max-width:47vw;text-overflow:ellipsis}
+    #home-button{max-width:45vw;letter-spacing:0;font-size:14px;padding:12px}
+    .direct #home-screen,#home-screen[hidden]{background-image:none}
+    #reader:not([hidden]){grid-template-rows:minmax(0,1fr);background:linear-gradient(155deg,#375f45da,#253d32e8)}
+    #paper{scrollbar-gutter:stable;line-height:1.8}
+    #paper p{margin:1em 0}
+    #notice:not(:empty){position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#173f31;color:white;border-radius:14px;padding:10px 16px;z-index:1500;max-width:94vw}
+    #home-title{overflow-wrap:anywhere}
+    #strip{flex-wrap:wrap}#return-map{max-width:48%}
+    .start-button{max-width:90vw;min-width:0}
+    @media(max-width:500px){html:not([lang="zh-Hant"]) #home-title{font-size:clamp(30px,9vw,46px)}.eyebrow{letter-spacing:0}.eyebrow:after,.eyebrow:before{width:18px}}
+    </style>
 
-  <script src="libraries/fxhash.js"></script>
-  <script src="libraries/p5.min.js"></script>
-  <script src="libraries/p5.sound.min.js"></script>
-
-  <script>
-    function fxpreview() {
-      $fx.preview();
-      console.log('FXPREVIEW');
-    }
-  </script>
-</head>
+  </head>
 
 <body>
+<script>if(new URLSearchParams(location.search).has('spot'))document.documentElement.classList.add('direct')</script>
   <section id="home-screen" class="screen" aria-labelledby="home-title">
     <div class="home-content">
       <p class="eyebrow">地方探險故事</p>
@@ -366,7 +368,17 @@
     const startButton = document.getElementById('start-button');
     const homeButton = document.getElementById('home-button');
 
-    function showExplore() {
+    let loadingMap=false;
+    function loadMap(){
+      if(loadingMap || window.p5) return;
+      loadingMap=true;
+      const tag=document.createElement('script');
+      tag.src='libraries/p5.min.js';
+      tag.onerror=()=>{loadingMap=false;showHome();showStatus('Map unavailable · 地圖載入失敗，請重試')};
+      document.head.append(tag);
+    }
+    function showExplore(withMap=true) {
+      if(withMap) loadMap();
       homeScreen.hidden = true;
       exploreScreen.hidden = false;
 
@@ -374,12 +386,13 @@
         if (rig && typeof resizeCanvas === 'function') {
           resizeCanvas(window.innerWidth, window.innerHeight);
         }
-        if (rig && typeof loop === 'function') loop();
-        homeButton.focus({ preventScroll: true });
+        if (mode==="map" && rig && typeof loop === 'function') loop();
+        if(mode==="map")homeButton.focus({ preventScroll: true });
       });
     }
 
     function showHome() {
+      document.documentElement.classList.remove('direct');
       exploreScreen.hidden = true;
       homeScreen.hidden = false;
 
@@ -399,12 +412,13 @@
     <div id="strip"><select id="place"></select><button id="return-map" type="button"></button></div>
     <div id="paper" tabindex="0">
       <h2 id="story-title"></h2>
-      <div id="narration" hidden><label id="voice-label" for="voice"></label><audio id="voice" controls preload="none"></audio></div>
+      <div id="narration" hidden><button id="voice-label" type="button"></button><audio id="voice" controls preload="none"></audio></div>
       <div id="paragraphs"></div>
     </div>
   </div>
 </section>
 <script src="guide-data.js"></script>
+<div id="notice" role="status"></div>
 <script src="language.js"></script>
 </body>
 
