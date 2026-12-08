@@ -54,11 +54,12 @@ let justArrived = false; // 避免重複觸發到達事件
 function preload() {
     bgImg = loadImage('map.jpg');
 
-    jumpSound = loadSound('sounds/hop.mp4');
+    jumpSound = new Audio('sounds/hop.mp4');
 
 }
 
 function setup() {
+    pixelDensity(1);
     const cnv = createCanvas(windowWidth, windowHeight);
     cnv.parent('sketch');
 
@@ -67,6 +68,7 @@ function setup() {
     // 寶箱在左上角
     chest.x = 140;
     chest.y = 120;
+    if(homeScreen.hidden===false || mode==="story") noLoop();
 }
 
 function windowResized(){ if(rig) resizeCanvas(windowWidth,windowHeight); }
@@ -232,7 +234,7 @@ function keyPressed(event) {
     if (!rig || homeScreen.hidden === false || ['SELECT','AUDIO'].includes(event.target.tagName)) return;
     // 故事模式：B 收進寶箱
     if (mode === 'story' && (key === 'b' || key === 'B')) {
-        startScrollClose();
+        closeReader();
         return;
     }
     if (mode === 'map') {
@@ -330,8 +332,8 @@ class RiderBug {
                 this.cooldownTimer = this.jumpCooldown;
 
                 if (jumpSound) {
-                    jumpSound.stop();
-                    jumpSound.play();
+                    jumpSound.currentTime=0;
+                    jumpSound.play().catch(()=>{});
                 }
             }
         } else {
